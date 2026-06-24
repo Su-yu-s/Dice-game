@@ -2,6 +2,12 @@
 
 Real-time dice experiment for K-12 math classrooms. Teachers view live bar charts on a big screen while students roll on iPads. Data syncs instantly via WebSocket. Zero dependencies, one-click launch.
 
+## 📸 Demo
+
+| Teacher Dashboard | Student iPad |
+|:---:|:---:|
+| ![teacher](screenshots/teacher-dashboard.png) | ![student](screenshots/student-ipad.png) |
+
 ## 🚀 Quick Start
 
 Double-click `start-启动游戏.bat`.
