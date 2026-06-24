@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="format-detection" content="telephone=no">
+    <title>骰子游戏</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #e8f4f8 0%, #d0e8f2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: env(safe-area-inset-top, 10px) env(safe-area-inset-right, 10px) env(safe-area-inset-bottom, 10px) env(safe-area-inset-left, 10px);
+            min-height: 100vh;
+            min-height: -webkit-fill-available;
+        }
+        
+        /* 动态背景气泡 */
+        .bubbles {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            overflow: hidden;
+        }
+        .bubble {
+            position: absolute;
+            border-radius: 50%;
+            opacity: 0.15;
+            animation: floatUp 15s infinite ease-in-out;
+        }
+        .bubble:nth-child(1) { width: 50px; height: 50px; left: 10%; background: #FF6B6B; animation-delay: 0s; }
+        .bubble:nth-child(2) { width: 35px; height: 35px; left: 30%; background: #4ECDC4; animation-delay: 3s; }
+        .bubble:nth-child(3) { width: 60px; height: 60px; left: 50%; background: #45B7D1; animation-delay: 6s; }
+        .bubble:nth-child(4) { width: 40px; height: 40px; left: 70%; background: #F093FB; animation-delay: 9s; }
+        .bubble:nth-child(5) { width: 55px; height: 55px; left: 85%; background: #FFD93D; animation-delay: 12s; }
+        @keyframes floatUp {
+            0%, 100% { transform: translateY(100vh); opacity: 0; }
+            10% { opacity: 0.15; }
+            90% { opacity: 0.15; }
+            100% { transform: translateY(-80px); opacity: 0; }
+        }
+        
+        .box {
+            background: rgba(255,255,255,0.95);
+            border-radius: clamp(16px, 4vw, 30px);
+            padding: clamp(15px, 4vw, 30px);
+            width: 100%;
+            max-width: min(95vw, 500px);
+            max-height: 95vh;
+            overflow-y: auto;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.12);
+            position: relative;
+            z-index: 1;
+        }
+        
+        h2 {
+            text-align: center;
+            font-size: clamp(24px, 6vw, 36px);
+            margin-bottom: clamp(15px, 4vw, 25px);
+            color: #2c5282;
+        }
+        
+        .status-bar {
+            background: rgba(44,82,130,0.1);
+            padding: clamp(8px, 2vw, 12px);
+            border-radius: 10px;
+            margin-bottom: clamp(10px, 3vw, 15px);
+            text-align: center;
+            font-size: clamp(13px, 3.5vw, 16px);
+            color: #2c5282;
+        }
+        .indicator {
+            display: inline-block;
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            margin-right: 6px;
+            vertical-align: middle;
+        }
+        .connected { background: #2ecc71; animation: pulse 2s infinite; }
+        .disconnected { background: #e74c3c; }
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(46,204,113,0.4); }
+            50% { box-shadow: 0 0 0 5px rgba(46,204,113,0); }
+        }
+        
+        .step {
+            background: #f8f9fa;
+            padding: clamp(15px, 4vw, 25px);
+            border-radius: clamp(12px, 3vw, 20px);
+            margin-bottom: clamp(12px, 3vw, 20px);
+        }
+        .step-title {
+            font-weight: bold;
+            color: #2c5282;
+            margin-bottom: clamp(12px, 3vw, 20px);
+            font-size: clamp(18px, 5vw, 24px);
+            text-align: center;
+        }
+        
+        .groups {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: clamp(10px, 3vw, 15px);
+        }
+        .group-btn {
+            aspect-ratio: 1;
+            border-radius: 50%;
+            border: 3px solid #ddd;
+            background: white;
+            font-size: clamp(24px, 7vw, 32px);
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 80px;
+            min-width: 80px;
+        }
+        .group-btn small {
+            font-size: clamp(12px, 3.5vw, 16px);
+            margin-top: 2px;
+        }
+        .group-btn:active:not(.occupied):not(.active) { transform: scale(0.95); }
+        .group-btn.active {
+            background: linear-gradient(135deg, #2c5282, #3182ce);
+            color: white;
+            border-color: #2c5282;
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(44,82,130,0.35);
+        }
+        .group-btn.occupied {
+            background: #ccc;
+            border-color: #999;
+            color: #666;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+        .group-btn.occupied small {
+            color: #888;
+        }
+        
+        .dice-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: clamp(10px, 3vw, 15px);
+        }
+        .dice-btn {
+            aspect-ratio: 1;
+            border: none;
+            border-radius: clamp(12px, 3vw, 20px);
+            font-size: clamp(32px, 10vw, 48px);
+            font-weight: bold;
+            color: white;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.18);
+            transition: transform 0.15s, box-shadow 0.15s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 70px;
+            min-width: 70px;
+            position: relative;
+            overflow: hidden;
+        }
+        .dice-btn:active {
+            transform: scale(0.92);
+            box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+        }
+        .dice-btn.clicked {
+            animation: diceClick 0.5s ease;
+        }
+        @keyframes diceClick {
+            0% { transform: scale(1); }
+            25% { transform: scale(0.88) rotate(-3deg); }
+            50% { transform: scale(1.08) rotate(3deg); }
+            75% { transform: scale(0.96); }
+            100% { transform: scale(1); }
+        }
+        
+        .dice-1 { background: linear-gradient(135deg, #FF6B6B, #EE5A6F); }
+        .dice-2 { background: linear-gradient(135deg, #4ECDC4, #44A08D); }
+        .dice-3 { background: linear-gradient(135deg, #45B7D1, #35a7c1); }
+        .dice-4 { background: linear-gradient(135deg, #F093FB, #e083eb); }
+        .dice-5 { background: linear-gradient(135deg, #FFD93D, #eec92d); color: #333; }
+        .dice-6 { background: linear-gradient(135deg, #6BCB77, #5bbb67); }
+        
+        .status {
+            text-align: center;
+            margin-top: clamp(12px, 3vw, 20px);
+            padding: clamp(12px, 3vw, 18px);
+            border-radius: clamp(12px, 3vw, 18px);
+            font-size: clamp(14px, 4vw, 18px);
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+        .info { background: #e8f4f8; color: #2c5282; }
+        .success { background: linear-gradient(135deg, #d4edda, #c3e6cb); color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        
+        .hidden { display: none !important; }
+        
+        /* 粒子效果 */
+        .particles {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            pointer-events: none;
+            z-index: 100;
+            overflow: hidden;
+        }
+        .particle {
+            position: absolute;
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            animation: particleFly 0.7s ease-out forwards;
+        }
+        @keyframes particleFly {
+            0% { opacity: 1; transform: scale(1); }
+            100% { opacity: 0; transform: scale(0) translateY(-80px); }
+        }
+        
+        /* 小屏幕优化 */
+        @media (max-height: 600px) {
+            .box { padding: 12px; }
+            h2 { margin-bottom: 10px; }
+            .step { padding: 12px; margin-bottom: 10px; }
+            .step-title { margin-bottom: 10px; }
+            .status { margin-top: 10px; padding: 10px; }
+        }
+        
+        /* 横屏优化 */
+        @media (orientation: landscape) and (max-height: 500px) {
+            .box { max-height: 90vh; padding: 10px 15px; }
+            h2 { font-size: 20px; margin-bottom: 8px; }
+            .groups { gap: 8px; }
+            .group-btn { min-height: 60px; min-width: 60px; }
+            .dice-grid { gap: 8px; }
+            .dice-btn { min-height: 55px; min-width: 55px; font-size: 28px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bubbles">
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+        <div class="bubble"></div>
+    </div>
+    
+    <div class="particles" id="particles"></div>
+
+    <div class="box">
+        <div class="status-bar">
+            <span class="indicator" id="indicator"></span>
+            <span id="connectionStatus">正在连接...</span>
+        </div>
+        
+        <h2 id="pageTitle">我是第几组？</h2>
+        
+        <div class="step" id="step1">
+            <div class="step-title">点击选择小组</div>
+            <div class="groups">
+                <button class="group-btn" id="group1" onclick="selectGroup(1)">1<small>第1组</small></button>
+                <button class="group-btn" id="group2" onclick="selectGroup(2)">2<small>第2组</small></button>
+                <button class="group-btn" id="group3" onclick="selectGroup(3)">3<small>第3组</small></button>
+                <button class="group-btn" id="group4" onclick="selectGroup(4)">4<small>第4组</small></button>
+            </div>
+        </div>
+        
+        <div class="dice-grid hidden" id="step2">
+            <button class="dice-btn dice-1" onclick="throwDice(1, event)">1</button>
+            <button class="dice-btn dice-2" onclick="throwDice(2, event)">2</button>
+            <button class="dice-btn dice-3" onclick="throwDice(3, event)">3</button>
+            <button class="dice-btn dice-4" onclick="throwDice(4, event)">4</button>
+            <button class="dice-btn dice-5" onclick="throwDice(5, event)">5</button>
+            <button class="dice-btn dice-6" onclick="throwDice(6, event)">6</button>
+        </div>
+        
+        <div class="status info" id="status">请选择你的小组</div>
+    </div>
+
+    <script>
+        let currentGroup = null;
+        let groupStatus = { 1: false, 2: false, 3: false, 4: false };
+        let ws;
+        const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#F093FB', '#FFD93D', '#6BCB77'];
+        
+        function connectWebSocket() {
+            const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const host = location.host || location.hostname + ':3000';
+            ws = new WebSocket(protocol + '//' + host);
+            
+            ws.onopen = function() {
+                document.getElementById('indicator').className = 'indicator connected';
+                document.getElementById('connectionStatus').textContent = '已连接';
+            };
+            
+            ws.onclose = function() {
+                document.getElementById('indicator').className = 'indicator disconnected';
+                document.getElementById('connectionStatus').textContent = '未连接';
+                // 断开后重置状态
+                currentGroup = null;
+                document.getElementById('pageTitle').textContent = '我是第几组？';
+                document.getElementById('step1').classList.remove('hidden');
+                document.getElementById('step2').classList.add('hidden');
+                updateStatus('连接已断开，重新连接中...', 'error');
+                setTimeout(connectWebSocket, 3000);
+            };
+            
+            ws.onerror = function() {
+                updateStatus('连接失败，请刷新', 'error');
+            };
+            
+            ws.onmessage = function(e) {
+                try {
+                    var msg = JSON.parse(e.data);
+                    if (msg.type === 'groupStatus') {
+                        updateGroupStatus(msg.status);
+                    } else if (msg.type === 'selectResult') {
+                        handleSelectResult(msg);
+                    } else if (msg.type === 'sync') {
+                        // 重置时回到选组界面
+                        if (currentGroup && msg.data) {
+                            var allZero = true;
+                            for (var g = 1; g <= 4; g++) {
+                                var sum = msg.data[g].counts.reduce(function(a,b){ return a+b; }, 0);
+                                if (sum > 0) allZero = false;
+                            }
+                            if (allZero) {
+                                currentGroup = null;
+                                document.getElementById('pageTitle').textContent = '我是第几组？';
+                                document.getElementById('step1').classList.remove('hidden');
+                                document.getElementById('step2').classList.add('hidden');
+                                updateStatus('数据已重置，请重新选组', 'info');
+                                clearGroupButtons();
+                            }
+                        }
+                    }
+                } catch(err) {}
+            };
+        }
+        
+        function updateGroupStatus(status) {
+            groupStatus = status;
+            for (var g = 1; g <= 4; g++) {
+                var btn = document.getElementById('group' + g);
+                if (btn) {
+                    // 如果是自己的组，不显示占用
+                    if (currentGroup === g) {
+                        btn.classList.remove('occupied');
+                        btn.classList.add('active');
+                    } else if (status[g]) {
+                        btn.classList.add('occupied');
+                        btn.classList.remove('active');
+                        btn.querySelector('small').textContent = '已占用';
+                    } else {
+                        btn.classList.remove('occupied');
+                        btn.classList.remove('active');
+                        btn.querySelector('small').textContent = '第' + g + '组';
+                    }
+                }
+            }
+        }
+        
+        function clearGroupButtons() {
+            for (var g = 1; g <= 4; g++) {
+                var btn = document.getElementById('group' + g);
+                if (btn) {
+                    btn.classList.remove('active');
+                    btn.classList.remove('occupied');
+                    btn.querySelector('small').textContent = '第' + g + '组';
+                }
+            }
+        }
+        
+        function handleSelectResult(msg) {
+            if (msg.success) {
+                currentGroup = msg.group;
+                // 更新标题
+                document.getElementById('pageTitle').textContent = '我是第' + msg.group + '组';
+                document.getElementById('step1').classList.add('hidden');
+                document.getElementById('step2').classList.remove('hidden');
+                updateStatus('投骰子吧！', 'success');
+            } else {
+                updateStatus('第' + msg.group + '组已被占用，请选其他组', 'error');
+            }
+        }
+        
+        function selectGroup(g) {
+            if (!ws || ws.readyState !== 1) {
+                updateStatus('未连接，请稍候', 'error');
+                return;
+            }
+            if (groupStatus[g] && currentGroup !== g) {
+                updateStatus('第' + g + '组已被占用', 'error');
+                return;
+            }
+            // 发送选组请求
+            ws.send(JSON.stringify({ type: 'selectGroup', group: g }));
+            updateStatus('正在选择第' + g + '组...', 'info');
+        }
+        
+        function createParticles(x, y, color) {
+            var container = document.getElementById('particles');
+            for (var i = 0; i < 6; i++) {
+                var p = document.createElement('div');
+                p.className = 'particle';
+                p.style.left = x + 'px';
+                p.style.top = y + 'px';
+                p.style.background = color;
+                var angle = (Math.PI * 2 / 6) * i;
+                var dist = 40 + Math.random() * 40;
+                p.style.transform = 'translate(' + (Math.cos(angle) * dist) + 'px, ' + (Math.sin(angle) * dist) + 'px)';
+                container.appendChild(p);
+                setTimeout(function(el) { el.remove(); }, 700, p);
+            }
+        }
+        
+        function throwDice(v, event) {
+            if (!currentGroup || !ws || ws.readyState !== 1) {
+                updateStatus('未连接，请检查网络', 'error');
+                return;
+            }
+            
+            var btn = event.currentTarget;
+            btn.classList.add('clicked');
+            setTimeout(function() { btn.classList.remove('clicked'); }, 500);
+            
+            var rect = btn.getBoundingClientRect();
+            createParticles(rect.left + rect.width/2, rect.top + rect.height/2, colors[v-1]);
+            
+            playSound();
+            
+            ws.send(JSON.stringify({ type: 'throw', group: currentGroup, value: v }));
+            updateStatus('投出了 ' + v + ' 点！', 'success');
+        }
+        
+        function playSound() {
+            try {
+                var ctx = new (window.AudioContext || window.webkitAudioContext)();
+                var osc = ctx.createOscillator();
+                var gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.15);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.15);
+            } catch(e) {}
+        }
+        
+        function updateStatus(msg, type) {
+            var s = document.getElementById('status');
+            s.textContent = msg;
+            s.className = 'status ' + type;
+        }
+        
+        // 防止双击缩放
+        document.addEventListener('touchstart', function(e) {
+            if (e.touches.length > 1) e.preventDefault();
+        }, { passive: false });
+        
+        var lastTouchEnd = 0;
+        document.addEventListener('touchend', function(e) {
+            var now = Date.now();
+            if (now - lastTouchEnd < 300) e.preventDefault();
+            lastTouchEnd = now;
+        }, { passive: false });
+        
+        connectWebSocket();
+    </script>
+</body>
+</html>
