@@ -6,7 +6,7 @@ Real-time dice experiment for K-12 math classrooms. Teachers view live bar chart
 
 | Teacher Dashboard | Student iPad |
 |:---:|:---:|
-| ![teacher](screenshots/teacher-dashboard.png) | ![student](screenshots/student-ipad.png) |
+| ![teacher](https://github.com/user-attachments/assets/cdf87587-e238-48d9-9566-4eeb97814df7) | ![student](https://github.com/user-attachments/assets/d19a5188-0dd0-4f41-8967-43960f4a8ecc) |
 
 ## 🚀 Quick Start
 
